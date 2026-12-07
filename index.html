@@ -509,7 +509,7 @@ function startRace(){
   }
   race = {pos:0, x:0.45, speed:0, lap:1, laps:C.laps, rivals:rivals, cars:cars, traffic:traffic, clean:0, cornerFlag:{}, cornerOff:{}, earned:0, t:0, lean:0,
     offroad:false, draft:false, skyOff:0, wh:0, whv:0, st:0, slap:0, fLock:false, rLock:false, slideT:0, absOn:false, wasWheel:false, lastThr:0, crashT:0, skid:false, launch:0,
-    lastAhead:C.bikes, ahead:C.bikes, passes:0, carsPassed:0, nearMiss:0, crashes:0, count:3.2, crash:null, by:0, vy:0, air:false, airT:0, tapeHit:-99};
+    lastAhead:C.bikes, ahead:C.bikes, passes:0, carsPassed:0, nearMiss:0, crashes:0, count:3.2, crash:null, ghostT:0, by:0, vy:0, air:false, airT:0, tapeHit:-99};
   state = "count";
   showScreen(null);
   setHud(true);
@@ -534,6 +534,7 @@ function update(dt){
   moveTraffic(dt);
   moveRivals(dt);
   if(R.crash){ updateCrash(dt); return; }
+  if(R.ghostT > 0) R.ghostT = Math.max(0, R.ghostT - dt);
   var steer = 0;
   var useTilt = save.input==="tilt" && input.tiltOK;
   if(useTilt){
@@ -676,7 +677,7 @@ function update(dt){
     var sw = PROP[sp.s].w/roadW/2;
     if(Math.abs(R.x - sp.x) > sw + 0.1) continue;
     if(sp.debris){
-      if(sp.hit === R.lap) continue;
+      if(sp.hit === R.lap || R.ghostT > 0) continue;
       sp.hit = R.lap;
       if(sp.debris === "bump"){ R.speed *= 0.82; popup("BUMP"); }
       else if(sp.debris === "wobble"){ R.speed *= 0.9; R.slap = Math.max(R.slap, speedPct > 0.5 ? 0.3 : 0.15); popup("TANK SLAP", 1); }
@@ -746,7 +747,8 @@ function carContacts(pz, speedPct){
   for(var i=0;i<R.cars.length;i++){
     var c = R.cars[i], g = c.dist - pz, dxp = Math.abs(c.x - R.x);
     if(c.gap !== null && c.gap > 0 && g <= 0){
-      if(dxp < hw + 0.1 && !R.crash){ crash(c.dir < 0 ? "HEAD ON" : "REAR ENDED"); }
+      if(dxp < hw + 0.1 && !R.crash && R.ghostT > 0){}
+      else if(dxp < hw + 0.1 && !R.crash){ crash(c.dir < 0 ? "HEAD ON" : "REAR ENDED"); }
       else {
         if(c.dir > 0){ R.carsPassed++; R.earned += Math.round(C.pay*0.75); }
         if(dxp < hw + 0.32 && speedPct > 0.55){ R.nearMiss++; var nb = C.pay; R.earned += nb; popup("NEAR MISS +$"+nb); }
@@ -769,7 +771,7 @@ function moveRivals(dt){
     rv.lean = Math.max(-0.9, Math.min(0.9, rv.lean));
     var rspd = rv.speed * (1 - Math.abs(rseg.curve)*0.03);
     rv.dist += rspd*dt;
-    if(R.crash) continue;
+    if(R.crash || R.ghostT > 0) continue;
     var gap2 = rv.dist - pz;
     if(gap2 > 0 && gap2 < segLen*0.9 && R.speed > rspd && Math.abs(rv.x - R.x) < 0.3){
       R.speed = rspd*0.8; R.pos = rv.dist - playerZ - segLen; popup("BUMP");
@@ -798,7 +800,7 @@ function updateCrash(dt){
   R.lean = c.side*Math.min(1.7, Math.abs(R.lean) + dt*6);
   if(bv0 > 0 && Math.random() < 0.7){ var sk = findSeg(R.pos + playerZ); sk.skids = sk.skids || []; if(sk.skids.length < 6) sk.skids.push(R.x); skidSegs.push(sk); }
   if((c.rv === 0 && c.t > 1.6) || c.t > 4.5){
-    R.crash = null; R.lean = 0; R.x = Math.max(-0.8, Math.min(0.8, R.x)); popup("GO");
+    R.crash = null; R.lean = 0; R.x = Math.max(-0.8, Math.min(0.8, R.x)); R.ghostT = 2; popup("GO");
     if(R.traffic){ var pz = R.pos + playerZ; R.cars.forEach(function(cr){ cr.gap = cr.dist - pz; }); }
   }
 }
@@ -994,7 +996,11 @@ function render(){
     bo.noRider = true; bo.wh = 0;
     drawBike(ctx, W/2, py, k, R.lean, col, bo);
     if(R.crash.bv > 0){ ctx.beginPath(); for(var sp2=0;sp2<6;sp2++){ var sxp = W/2 + R.crash.side*k*(8+Math.random()*18), syp = py - Math.random()*k*4; ln(sxp, syp, sxp - R.crash.side*k*(3+Math.random()*6), syp + k*(2+Math.random()*4)); } ctx.strokeStyle = "#d99a00"; ctx.lineWidth = 0.9; ctx.stroke(); }
-  } else drawBike(ctx, W/2, py, k, lean, col, bo);
+  } else {
+    if(R.ghostT > 0 && Math.floor(R.ghostT*8) % 2 === 0) ctx.globalAlpha = 0.25;
+    drawBike(ctx, W/2, py, k, lean, col, bo);
+    ctx.globalAlpha = 1;
+  }
   drawRoost();
   ctx.textAlign = "center"; ctx.font = "800 12px system-ui,sans-serif";
   if(R.draft && state==="race" && !R.crash){ ctx.fillStyle = "#2a62b0"; ctx.fillText("DRAFT", W/2, py - k*52); }
