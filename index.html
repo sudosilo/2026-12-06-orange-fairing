@@ -163,11 +163,11 @@ var TRACKS = [
   {name:"RIDGE", dirt:true, sky:["#d5e7e1","#eff3e8"], ground:"#edf1e5", grid:"88,132,82", far:"rgba(96,120,140,.45)", near:"rgba(88,132,82,.55)", road:"#e4d6bd", shoulder:"#e9e6d2", deco:["shrub","pine"]}
 ];
 var BIKES = [
-  {id:"meridian", name:"MERIDIAN 750", note:"80s full fairing all rounder. The one you started on.", price:0, cc:750, step:90, top:1.0, handle:1.0, torque:1.0, brake:1.0, endo:1.0, dirt:0.6, style:"full", size:1},
-  {id:"kestrel", name:"KESTREL 400", note:"Light and nimble. Flicks into corners, runs out of top end.", price:800, cc:400, step:50, top:0.88, handle:1.3, torque:0.72, brake:0.85, endo:0.9, dirt:0.62, style:"half", size:0.9},
-  {id:"tempest", name:"TEMPEST 900", note:"Retro triple with three stacked pipes. Strong midrange.", price:2500, cc:900, step:80, top:1.05, handle:0.95, torque:1.18, brake:1.0, endo:1.0, dirt:0.6, style:"retro", size:1},
-  {id:"vanta", name:"VANTA 1300", note:"Heavy hyper bike. Huge pull and top speed, slow to turn, long stops.", price:6000, cc:1300, step:110, top:1.2, handle:0.74, torque:1.6, brake:1.15, endo:1.25, dirt:0.55, style:"hyper", size:1.08},
-  {id:"duster", name:"DUSTER 450", note:"Dirt bike. Grips in the dirt and rides over rocks, slow on pavement.", price:1200, cc:450, step:60, top:0.86, handle:1.2, torque:0.95, brake:0.9, endo:0.95, dirt:1.0, style:"dirt", size:1}
+  {id:"meridian", name:"MERIDIAN 750", note:"80s full fairing all rounder. The one you started on.", price:0, cc:750, step:90, top:1.0, handle:1.0, torque:1.0, brake:1.0, endo:1.0, dirt:0.6, style:"full", size:1, weight:0.9, gain:1},
+  {id:"kestrel", name:"KESTREL 400", note:"Light and nimble. Flicks into corners, runs out of top end.", price:800, cc:400, step:50, top:0.88, handle:1.3, torque:0.72, brake:0.85, endo:0.9, dirt:0.62, style:"half", size:0.9, weight:0.6, gain:1},
+  {id:"tempest", name:"TEMPEST 900", note:"Retro triple with three stacked pipes. Strong midrange.", price:2500, cc:900, step:80, top:1.05, handle:0.95, torque:1.18, brake:1.0, endo:1.0, dirt:0.6, style:"retro", size:1, weight:0.95, gain:1},
+  {id:"vanta", name:"VANTA 1300", note:"Heavy hyper bike. Huge pull and top speed, slow to turn, long stops.", price:6000, cc:1300, step:110, top:1.2, handle:0.74, torque:1.6, brake:1.15, endo:1.25, dirt:0.55, style:"hyper", size:1.08, weight:1.2, gain:1},
+  {id:"duster", name:"DUSTER 450", note:"Dirt bike. Grips in the dirt and rides over rocks, slow on pavement.", price:1200, cc:450, step:60, top:0.48, handle:1.2, torque:0.95, brake:0.9, endo:0.95, dirt:1.0, style:"dirt", size:1, weight:0.25, gain:0.45}
 ];
 var BIKE_COLORS = [["ORANGE","#d2601a"],["RED","#c8362b"],["BLUE","#2a62b0"],["GREEN","#3f8a3f"],["GOLD","#c9930e"],["PURPLE","#7a4fb0"],["TEAL","#2a8fb0"],["MAGENTA","#b0407a"],["GRAPHITE","#2e3338"],["SILVER","#8a8f96"]];
 function curBike(){ for(var i=0;i<BIKES.length;i++) if(BIKES[i].id===save.bike) return BIKES[i]; return BIKES[0]; }
@@ -428,7 +428,8 @@ function buildTrack(cls, trk, traffic){
   for(var s=0;s<sections;s++){
     if(r() > C.back || s===0){
       var hs = segments.length;
-      if(dirt && r() < 0.45){ var wn = 3 + Math.floor(r()*4); for(var w=0;w<wn;w++){ addRoad(3,2,3,0,2.5); addRoad(3,2,3,0,-2.5); } }
+      if(dirt && r() < 0.3){ var wn = 3 + Math.floor(r()*4); for(var w=0;w<wn;w++){ addRoad(3,2,3,0,2.5); addRoad(3,2,3,0,-2.5); } }
+      else if(dirt && r() < 0.5){ var jh = 3 + Math.floor(r()*3); addRoad(8,2,2,0,jh); addRoad(0,4+Math.floor(r()*6),0,0,0); addRoad(2,1,7,0,-jh); }
       else { var hh = hill(); addRoad(10, 20 + Math.floor(r()*80), 10, 0, hh); if(Math.abs(hh) >= 35) for(var hq=hs; hq<segments.length; hq++) segments[hq].noPass = true; }
     }
     var b = pick(), dir = r()<0.5 ? -1 : 1;
@@ -448,8 +449,9 @@ function buildTrack(cls, trk, traffic){
       cn.m0 = m0; cn.m1 = m1;
     }
     var sideOut = cn.dir > 0 ? -1 : 1;
-    for(var j=cn.start - 4; j<cn.end; j+=(dirt?5:8)){ if(j>0) segments[j].sprites.push(dirt ? {s:"stake", x:sideOut*1.35} : {s: cn.dir>0 ? "chevR" : "chevL", x: sideOut*1.6}); }
+    if(!dirt) for(var j=cn.start - 4; j<cn.end; j+=8){ if(j>0) segments[j].sprites.push({s: cn.dir>0 ? "chevR" : "chevL", x: sideOut*1.6}); }
   });
+  if(dirt) for(var tn=12; tn<segments.length-12; tn++){ segments[tn].tape = true; if(tn % 6 === 0){ segments[tn].sprites.push({s:"stake", x:-1.35}); segments[tn].sprites.push({s:"stake", x:1.35}); } }
   for(var n=20;n<segments.length-5;n+=3){
     var v = r();
     if(segments[n].sprites.length) continue;
@@ -478,7 +480,11 @@ var race = null, skidSegs = [];
 var input = {steer:0, keyL:false, keyR:false, keyB:false, keyT:false, thumbId:null, thumbX0:0, thumbX:0, thumbY0:0, thumbY:0, tilt:0, tiltCenter:0, tiltOK:false, pitch:45, pitchCenter:45, throttle:0, bId:null, bFront:0.6, bAmt:0};
 
 function surfGrip(){ return TH.dirt ? curBike().dirt : 1; }
-function maxSpeedFor(){ var b = curBike(); var surf = TH.dirt ? (b.style==="dirt" ? 1.08 : 0.8) : 1; return segLen*60*(0.80 + upg().engine*0.065)*b.top*surf; }
+// 190 mph is segLen*60; a fully built dirt bike tops out a little under 100 on dirt, street bikes are held near 70 there
+function maxSpeedFor(){ var b = curBike(), base = segLen*60; var v = base*(0.80 + upg().engine*0.065*b.gain)*b.top;
+  if(TH.dirt){ if(b.style==="dirt") v *= 1.08; else v = Math.min(v*0.5, base*0.37); } return v; }
+function roadY(z){ var sg = findSeg(z), pc = (((z % segLen) + segLen) % segLen)/segLen; return sg.p1.world.y + (sg.p2.world.y - sg.p1.world.y)*pc; }
+function roadSlope(z){ var sg = findSeg(z); return (sg.p2.world.y - sg.p1.world.y)/segLen; }
 function startRace(){
   var C = CLASSES[save.cls], traffic = save.mode === "traffic";
   if(!save.owned[save.bike]) save.bike = "meridian";
@@ -493,14 +499,14 @@ function startRace(){
     for(var i=0;i<C.bikes;i++){
       var sp = base*(C.lo + (C.hi-C.lo)*Math.pow(r(),1.3));
       var x0 = r()*1.4-0.7;
-      rivals.push({dist: 600 + playerZ + (i+1)*(spread/C.bikes) + r()*200, x:x0, tx:x0, speed:sp*(TH.dirt?0.88:1), color: RIVAL_COLORS[i % RIVAL_COLORS.length], lean:0, style: styles[Math.floor(r()*styles.length)]});
+      rivals.push({dist: 600 + playerZ + (i+1)*(spread/C.bikes) + r()*200, x:x0, tx:x0, speed:sp*(TH.dirt?0.45:1), color: RIVAL_COLORS[i % RIVAL_COLORS.length], lean:0, style: styles[Math.floor(r()*styles.length)]});
     }
   } else {
     for(var c=0;c<C.cars;c++) cars.push(spawnCar(r, playerZ + 4000 + c*(70000/C.cars)*(0.6 + r()*0.8), c));
   }
   race = {pos:0, x:0.45, speed:0, lap:1, laps:C.laps, rivals:rivals, cars:cars, traffic:traffic, clean:0, cornerFlag:{}, cornerOff:{}, earned:0, t:0, lean:0,
     offroad:false, draft:false, skyOff:0, wh:0, whv:0, st:0, slap:0, fLock:false, rLock:false, slideT:0, absOn:false, wasWheel:false, lastThr:0, crashT:0, skid:false, launch:0,
-    lastAhead:C.bikes, ahead:C.bikes, passes:0, carsPassed:0, nearMiss:0, crashes:0, count:3.2, crash:null};
+    lastAhead:C.bikes, ahead:C.bikes, passes:0, carsPassed:0, nearMiss:0, crashes:0, count:3.2, crash:null, by:0, vy:0, air:false, airT:0, tapeHit:-99};
   state = "count";
   showScreen(null);
   setHud(true);
@@ -551,6 +557,7 @@ function update(dt){
   // brake pad: vertical sets front share, inward push sets amount
   var bAmt = input.bId!==null ? input.bAmt : 0, bFront = input.bFront;
   if(input.keyB){ bAmt = 0.8; bFront = 0.65; }
+  if(R.air) bAmt = 0;
 
   var maxS = maxSpeedFor();
   var playerSeg = findSeg(R.pos + playerZ);
@@ -559,10 +566,10 @@ function update(dt){
   var handling = 2.0*(0.9 + upg().handling*0.09)*BK.handle;
   var dx = dt * handling * Math.max(0.25, speedPct);
   var wheelieSteer = R.wh > 6 ? 0.35 : 1;
-  R.x += steer * dx * wheelieSteer;
+  R.x += steer * dx * wheelieSteer * (R.air ? 0 : 1);
   var cent = 0.30 * (1 - upg().tires*0.08) / grip * (0.85 + 0.15/BK.handle);
-  R.x -= dx * speedPct * playerSeg.curve * cent;
-  R.lean += ((steer*0.85 + playerSeg.curve*speedPct*0.02) - R.lean) * Math.min(1, dt*8);
+  R.x -= dx * speedPct * playerSeg.curve * cent * (R.air ? 1.8 : 1);
+  R.lean += ((steer*0.85*(R.air?0.5:1) + playerSeg.curve*speedPct*0.02) - R.lean) * Math.min(1, dt*(R.air?3:8));
 
   R.draft = false;
   var pz = R.pos + playerZ;
@@ -638,8 +645,10 @@ function update(dt){
   }
 
   var accel = maxS/3.5 * (0.7 + 0.3*tq);
-  if(decel > 0) R.speed -= decel*dt;
-  if(thr > 0.02 && decel === 0){
+  if(R.air){ decel = 0; R.speed -= maxS*0.02*dt; }
+  else if(decel > 0) R.speed -= decel*dt;
+  if(R.air){}
+  else if(thr > 0.02 && decel === 0){
     if(R.speed < top*thr) R.speed += accel*accMul*thr*dt*(1 - R.speed/(top*1.15));
     else R.speed -= accel*0.25*dt;
   } else if(decel === 0) R.speed -= maxS*0.08*dt;
@@ -647,14 +656,20 @@ function update(dt){
   // shoulder slows a little, dirt slows a lot
   var ax = Math.abs(R.x);
   R.offroad = ax > 1 + shoulder;
-  if(ax > 1 && ax <= 1 + shoulder){ if(R.speed > maxS*0.7) R.speed -= maxS*0.25*dt; }
-  if(R.offroad){
+  if(!R.air && ax > 1 && ax <= 1 + shoulder){ if(R.speed > maxS*0.7) R.speed -= maxS*0.25*dt; }
+  // course tape on dirt tracks: it snaps and you lose a little speed, the stakes don't stop you
+  if(TH.dirt && !R.air && ax > 1.3){
+    var side = R.x > 0 ? "tR" : "tL", fresh = false;
+    for(var tk=-2; tk<=6; tk++){ var ts = findSeg(R.pos + playerZ + tk*segLen); if(ts.tape && !ts[side]){ ts[side] = true; fresh = true; } }
+    if(fresh && R.t - R.tapeHit > 0.6){ R.tapeHit = R.t; R.speed *= 0.88; popup("TAPE"); }
+  }
+  if(R.offroad && !R.air){
     if(R.speed > maxS/4) R.speed -= maxS*0.6*dt;
     if(playerSeg.corner >= 0) R.cornerOff[playerSeg.corner+"_"+R.lap] = true;
   }
   // props and debris
-  for(var s=0;s<playerSeg.sprites.length;s++){
-    var sp = playerSeg.sprites[s]; if(sp.banner) continue;
+  for(var s=0;s<playerSeg.sprites.length && !R.air;s++){
+    var sp = playerSeg.sprites[s]; if(sp.banner || sp.s === "stake") continue;
     var sw = PROP[sp.s].w/roadW/2;
     if(Math.abs(R.x - sp.x) > sw + 0.1) continue;
     if(sp.debris){
@@ -664,7 +679,8 @@ function update(dt){
       else if(sp.debris === "wobble"){ R.speed *= 0.9; R.slap = Math.max(R.slap, speedPct > 0.5 ? 0.3 : 0.15); popup("TANK SLAP", 1); }
       else if(sp.s === "boulder" && BK.style === "dirt"){ R.speed *= 0.85; popup("HOPPED IT"); }
       else { crash(sp.s === "ladder" ? "LADDER" : "ROCK"); return; }
-    } else if(ax > 1.3){ crash("CRASH"); return; }
+    } else if(sp.s === "shrub"){ if(sp.hit !== R.lap){ sp.hit = R.lap; R.speed *= 0.85; popup("BRUSH"); } }
+    else if(ax > 1.3){ crash("CRASH"); return; }
   }
   R.x = Math.max(-3, Math.min(3, R.x));
   R.speed = Math.max(0, R.speed);
@@ -683,6 +699,24 @@ function update(dt){
 
   R.pos += R.speed*dt;
   R.skyOff += playerSeg.curve * (R.speed*dt/segLen) * 0.0025;
+  // light bikes leave the ground where the road falls away faster than gravity pulls them down
+  var zz = R.pos + playerZ, ry = roadY(zz), want = roadSlope(zz)*R.speed, G = 36000*BK.weight;
+  if(!R.air){
+    if(R.vy - want > G*dt*1.5 && R.speed > maxS*0.25){ R.air = true; R.airT = 0; R.by = ry; }
+    else { R.by = ry; R.vy = want; }
+  }
+  if(R.air){
+    R.airT += dt; R.vy -= G*dt; R.by += R.vy*dt;
+    if(R.by <= ry){
+      var impact = want - R.vy;
+      R.air = false; R.by = ry;
+      var hard = 2600 + (1 - BK.weight)*5000;
+      if(impact > hard*1.6){ R.vy = want; crash("CASED IT"); return; }
+      if(impact > hard){ R.speed *= 0.82; popup("HARD LANDING", 1); }
+      else if(R.airT > 0.45){ var ab = Math.round(R.airT*20)*5; R.earned += ab; popup("AIR +$"+ab); }
+      R.vy = want;
+    }
+  }
 
   pz = R.pos + playerZ;
   if(!R.traffic){
@@ -869,6 +903,16 @@ function renderSeg(seg, n){
     for(var r=0;r<4;r++) ln(p1.x+p1.w*rt[r], p1.y, p2.x+p2.w*rt[r], p2.y);
     ctx.strokeStyle = "rgba(150,118,78,"+(fade*0.45)+")"; ctx.lineWidth = 0.7; ctx.stroke();
     if(seg.index % 3 === 0){ ctx.beginPath(); ln(p1.x-p1.w*0.9, p1.y, p1.x+p1.w*0.9, p1.y); ctx.strokeStyle = "rgba(150,118,78,"+(fade*0.25)+")"; ctx.stroke(); }
+    if(seg.tape){
+      var th1 = p1.scale*330*F, th2 = p2.scale*330*F;
+      ctx.beginPath();
+      for(var sd=-1; sd<=1; sd+=2){
+        var broken = sd < 0 ? seg.tL : seg.tR, tx1 = p1.x + sd*1.35*p1.w, tx2 = p2.x + sd*1.35*p2.w;
+        if(!broken) ln(tx1, p1.y - th1, tx2, p2.y - th2);
+        else if(seg.index % 6 === 0) ln(tx1, p1.y - th1, tx1 + sd*th1*0.25, p1.y - th1*0.35);
+      }
+      ctx.strokeStyle = "rgba(224,150,20,"+(fade+0.1)+")"; ctx.lineWidth = near ? 1.1 : 0.8; ctx.stroke();
+    }
   } else {
     ctx.beginPath();
     ln(p1.x-p1.w, p1.y, p2.x-p2.w, p2.y); ln(p1.x+p1.w, p1.y, p2.x+p2.w, p2.y);
@@ -933,6 +977,11 @@ function render(){
   }
   var psc = camDepth / playerZ, k = psc*F*BIKE_U;
   var py = horizon + psc*camH*F;
+  var lift = 0;
+  if(R.air){ lift = Math.max(0, R.by - roadY(R.pos + playerZ))*psc*F;
+    ctx.beginPath(); ctx.ellipse(W/2, py, k*9*(1 - Math.min(0.5, lift/(k*120))), k*2, 0, 0, Math.PI*2); ctx.fillStyle = "rgba(46,51,56,.12)"; ctx.fill(); }
+  py -= lift;
+  R.tireX = W/2; R.tireY = py; R.k = k;
   if(R.offroad && state==="race" && R.speed > 50) py += Math.random()*2;
   if(TH.dirt && state==="race" && R.speed > 50 && !R.crash) py += Math.random()*1.2;
   py -= Math.min(1, R.st/18) * k*9;
@@ -943,6 +992,7 @@ function render(){
     drawBike(ctx, W/2, py, k, R.lean, col, bo);
     if(R.crash.bv > 0){ ctx.beginPath(); for(var sp2=0;sp2<6;sp2++){ var sxp = W/2 + R.crash.side*k*(8+Math.random()*18), syp = py - Math.random()*k*4; ln(sxp, syp, sxp - R.crash.side*k*(3+Math.random()*6), syp + k*(2+Math.random()*4)); } ctx.strokeStyle = "#d99a00"; ctx.lineWidth = 0.9; ctx.stroke(); }
   } else drawBike(ctx, W/2, py, k, lean, col, bo);
+  drawRoost();
   ctx.textAlign = "center"; ctx.font = "800 12px system-ui,sans-serif";
   if(R.draft && state==="race" && !R.crash){ ctx.fillStyle = "#2a62b0"; ctx.fillText("DRAFT", W/2, py - k*52); }
   if(R.slap > 0 && state==="race"){ ctx.fillStyle = "#c8362b"; ctx.fillText(input.throttle < 0.1 ? "SUPERMAN, HOLD IT" : "ROLL OFF, BARS STILL", W/2, horizon + 20); }
@@ -962,6 +1012,40 @@ function render(){
   drawGauge();
 }
 
+// ---------- roost: dirt thrown off the rear tire ----------
+var roost = [];
+function updateRoost(dt){
+  var R = race;
+  if(R && state === "race" && !R.crash && !R.air && R.tireY){
+    var onDirt = TH.dirt || Math.abs(R.x) > 1.02;
+    var maxS = maxSpeedFor(), sp = R.speed/maxS, st = input.steer, k = R.k;
+    var turning = Math.abs(st) > 0.15 && sp > 0.15, spin = input.throttle > 0.55 && sp < 0.45 && sp > 0.02;
+    if(onDirt && (turning || spin)){
+      var n = Math.round((turning ? Math.abs(st)*4 : 2) * (TH.dirt ? 1 : 0.6));
+      var dir = turning ? -Math.sign(st) : (Math.random() < 0.5 ? -1 : 1);
+      for(var i=0;i<n;i++){
+        if(roost.length > 160) roost.shift();
+        roost.push({x: R.tireX + dir*k*(2 + Math.random()*3), y: R.tireY - k*Math.random()*3,
+          vx: dir*k*(25 + Math.random()*55) + (Math.random()-0.5)*k*20, vy: -k*(18 + Math.random()*40),
+          life: 0.45 + Math.random()*0.35, age: 0, r: k*(0.3 + Math.random()*0.8)});
+      }
+    }
+  }
+  for(var j=roost.length-1;j>=0;j--){
+    var q = roost[j]; q.age += dt;
+    if(q.age >= q.life){ roost.splice(j,1); continue; }
+    q.vy += (R ? R.k : 3)*140*dt; q.x += q.vx*dt; q.y += q.vy*dt; q.r *= 1 + dt*0.8;
+  }
+}
+function drawRoost(){
+  if(!roost.length) return;
+  var col = TH.dirt ? "150,118,78" : "176,140,84";
+  for(var i=0;i<roost.length;i++){
+    var q = roost[i], a = 1 - q.age/q.life;
+    ctx.beginPath(); ctx.arc(q.x, q.y, Math.max(0.6, q.r), 0, Math.PI*2);
+    ctx.fillStyle = "rgba("+col+","+(a*0.7)+")"; ctx.fill();
+  }
+}
 // ---------- gauge ----------
 var gcv = document.getElementById("gauge"), gctx = gcv.getContext("2d"), thrFill = document.getElementById("thrFill");
 var absEl = document.getElementById("abs");
@@ -1207,7 +1291,7 @@ function frame(now){
   acc += dt;
   while(acc >= STEP){ update(STEP); acc -= STEP; }
   if(popT > 0){ popT -= dt; if(popT <= 0) popEl.style.display = "none"; }
-  if(state !== "garage") render();
+  if(state !== "garage"){ updateRoost(dt); render(); } else roost.length = 0;
   updateHud(); audioTick();
   requestAnimationFrame(frame);
 }
