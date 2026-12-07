@@ -18,6 +18,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#eef0ec;color:var(--
 #abs{border:1px solid var(--edge);border-radius:6px;background:var(--panel);color:#9d9a8f;font-weight:800;font-size:12px;padding:3px 8px;margin-left:auto}
 #abs.on{background:#f2c230;border-color:#b58d12;color:#3a2f05}
 #abs.lock{background:#f3c9c4;border-color:var(--red);color:#5a1510}
+#calBtn{pointer-events:auto;border:1px solid var(--edge);border-radius:6px;background:var(--panel);font:inherit;font-weight:900;font-size:12px;padding:3px 8px;color:var(--ink)}
 #pauseBtn{pointer-events:auto;border:1px solid var(--edge);border-radius:6px;background:var(--panel);font:inherit;font-weight:900;padding:3px 12px;color:var(--ink)}
 #spd{position:fixed;right:34px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);display:none;background:var(--panel);border:1px solid var(--edge);border-radius:6px;padding:3px 8px;font-weight:800;font-size:15px;pointer-events:none}
 #pop{position:fixed;left:50%;top:34%;transform:translateX(-50%);background:var(--yellow);border:2px solid #b58d12;border-radius:6px;padding:4px 12px;font-size:16px;font-weight:900;color:#3a2f05;pointer-events:none;display:none;white-space:nowrap}
@@ -67,7 +68,7 @@ input[type=range]{width:100%}
 <canvas id="game"></canvas>
 <div id="top">
   <div class="r1"><div class="chip" id="hLap">LAP 1/2</div><div class="chip" id="hPos">POS 31/31</div><div class="chip" id="hCash">+$0</div></div>
-  <div class="r2"><canvas id="gauge" width="240" height="132"></canvas><div id="abs">ABS</div><button id="pauseBtn">II</button></div>
+  <div class="r2"><canvas id="gauge" width="240" height="132"></canvas><div id="abs">ABS</div><button id="calBtn">CAL</button><button id="pauseBtn">II</button></div>
 </div>
 <div id="spd">0 MPH</div>
 <div id="pop"></div>
@@ -117,6 +118,8 @@ input[type=range]{width:100%}
 <div class="screen" id="paused" style="background:rgba(238,240,236,.95)">
   <h1 style="font-size:30px">PAUSED</h1>
   <button class="b big" id="resumeBtn">RESUME</button>
+  <button class="b big" id="calPauseBtn" style="background:#2a62b0;border-color:#1e4a86">RECALIBRATE TILT</button>
+  <div class="muted" style="margin-top:6px">Hold the phone the way you ride, then tap RECALIBRATE. That angle becomes straight and zero throttle.</div>
   <button class="b big" id="quitBtn" style="background:#5f6469;border-color:#3f4449">QUIT RIDE</button>
 </div>
 
@@ -1278,6 +1281,9 @@ document.getElementById("resetBtn").onclick = function(){
   if(b.dataset.arm){ try{ localStorage.removeItem(SAVE_KEY); }catch(e){} location.reload(); }
   else { b.dataset.arm = "1"; b.textContent = "TAP AGAIN TO ERASE"; setTimeout(function(){ delete b.dataset.arm; b.textContent = "RESET SAVE"; }, 3000); }
 };
+function calibrate(){ requestTilt(); input.tiltCenter = input.tilt; input.pitchCenter = input.pitch; input.calT = performance.now(); popup(input.tiltOK ? "CALIBRATED" : "NO TILT SENSOR", !input.tiltOK); }
+document.getElementById("calBtn").onclick = calibrate;
+document.getElementById("calPauseBtn").onclick = function(){ calibrate(); };
 var pausedFrom = null;
 pauseBtn.onclick = function(){ if(state==="race"||state==="count"){ pausedFrom = state; state = "pause"; audioStop(); showScreen("paused"); } };
 document.getElementById("resumeBtn").onclick = function(){ showScreen(null); state = pausedFrom || "race"; audioStart(); };
