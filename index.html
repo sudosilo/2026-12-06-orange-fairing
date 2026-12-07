@@ -48,6 +48,15 @@ button.big{width:100%;padding:14px;font-size:18px;background:var(--orange);borde
 input[type=range]{width:100%}
 #bikePrev{display:block;margin:0 auto 6px;width:200px;height:120px}
 .res{font-size:16px;line-height:1.7}
+#results{position:fixed;inset:0;display:none;background:rgba(238,240,236,0);transition:background .9s ease;overflow-y:auto;touch-action:pan-y;padding:calc(env(safe-area-inset-top,0px) + 14px) 14px 30px}
+#results.in{background:rgba(238,240,236,.35)}
+#resCard{background:rgba(251,250,246,.96);border:1px solid var(--edge);border-radius:10px;padding:16px;transform:translateY(-120vh);transition:transform .9s cubic-bezier(.2,.9,.25,1.08);box-shadow:0 10px 30px rgba(46,51,56,.12)}
+#results.in #resCard{transform:translateY(0)}
+.rhead{display:flex;align-items:baseline;justify-content:space-between;border-bottom:1px solid #d8d5cb;padding-bottom:8px;margin-bottom:8px}
+.rplace{font-size:46px;font-weight:900;letter-spacing:2px}
+.rsub{font-size:13px;font-weight:800;letter-spacing:3px;color:#5f6469}
+.res .ln{display:flex;justify-content:space-between;border-bottom:1px dashed #e2dfd5;padding:2px 0;opacity:0;transform:translateX(-12px);transition:opacity .35s ease,transform .35s ease}
+#results.in .res .ln{opacity:1;transform:none}
 .stat{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:800;color:#5f6469;margin:3px 0}
 .stat span{width:70px}
 .bar{flex:1;height:7px;border:1px solid var(--edge);border-radius:4px;background:#fff;overflow:hidden}
@@ -96,11 +105,13 @@ input[type=range]{width:100%}
   <button class="b" id="resetBtn" style="margin-top:10px;font-size:11px">RESET SAVE</button>
 </div>
 
-<div class="screen" id="results">
-  <h1 style="font-size:30px">FINISH</h1>
-  <div class="panel res" id="resBody"></div>
-  <button class="b big" id="againBtn">RIDE AGAIN</button>
-  <button class="b big" id="garageBtn" style="background:#5f6469;border-color:#3f4449">GARAGE</button>
+<div id="results">
+  <div class="card" id="resCard">
+    <div class="rhead"><div class="rplace" id="resPlace">1ST</div><div class="rsub" id="resSub">FINISH</div></div>
+    <div class="res" id="resBody"></div>
+    <button class="b big" id="againBtn">RIDE AGAIN</button>
+    <button class="b big" id="garageBtn" style="background:#5f6469;border-color:#3f4449">GARAGE</button>
+  </div>
 </div>
 
 <div class="screen" id="paused" style="background:rgba(238,240,236,.95)">
@@ -502,6 +513,7 @@ function update(dt){
   if(!race) return;
   var R = race, C = CLASSES[save.cls];
   if(state==="count"){ R.count -= dt; input.tiltCenter = input.tilt; input.pitchCenter = input.pitch; if(R.count<=0){ state="race"; popup("GO!"); } return; }
+  if(state==="finishing" || state==="done"){ updateFinish(dt); return; }
   if(state!=="race") return;
   R.t += dt;
   moveTraffic(dt);
@@ -747,29 +759,56 @@ function updateCrash(dt){
     if(R.traffic){ var pz = R.pos + playerZ; R.cars.forEach(function(cr){ cr.gap = cr.dist - pz; }); }
   }
 }
+function ordinal(n){ var s = ["TH","ST","ND","RD"], v = n % 100; return n + (s[(v-20)%10] || s[v] || s[0]); }
 function finishRace(){
   var R = race, C = CLASSES[save.cls];
-  state = "done";
-  var html, total, unlockMsg = "";
+  state = "finishing"; R.finT = 0; R.finX = R.x;
+  var rows = [], total, unlockMsg = "";
   var key = save.mode+"_"+save.cls+"_"+save.trk, tm = R.t, prev = save.best[key], newBest = !prev || tm < prev;
   if(newBest) save.best[key] = tm;
+  function row(a,b){ rows.push("<div class='ln'><span>"+a+"</span><span>"+b+"</span></div>"); }
   if(!R.traffic){
     var place = R.ahead + 1, field = C.bikes + 1;
     var placeBonus = place===1 ? 400 : place<=3 ? 220 : place<=10 ? 90 : 0;
     placeBonus = Math.round(placeBonus * (1 + save.cls*0.6));
     total = R.earned + placeBonus;
     if(place <= 3 && save.cls === save.unlocked && save.unlocked < CLASSES.length-1){ save.unlocked++; unlockMsg = CLASSES[save.unlocked].name+" CLASS UNLOCKED"; }
-    html = "PLACE "+place+" OF "+field+"<br>BIKES PASSED "+R.passes+"<br>CLEAN CORNERS "+R.clean+"<br>PLACE BONUS +$"+placeBonus;
+    R.finPlace = ordinal(place); R.finSub = "OF " + field;
+    row("BIKES PASSED", R.passes); row("CLEAN CORNERS", R.clean); row("PLACE BONUS", "+$"+placeBonus);
   } else {
     var clean = R.crashes === 0 ? Math.round(150*(1+save.cls*0.6)) : 0;
     total = R.earned + clean;
-    html = "CARS PASSED "+R.carsPassed+"<br>NEAR MISSES "+R.nearMiss+"<br>CLEAN CORNERS "+R.clean+"<br>CRASHES "+R.crashes+(clean?"<br>NO CRASH BONUS +$"+clean:"");
+    R.finPlace = R.crashes === 0 ? "CLEAN" : "DONE"; R.finSub = "TRAFFIC";
+    row("CARS PASSED", R.carsPassed); row("NEAR MISSES", R.nearMiss); row("CLEAN CORNERS", R.clean); row("CRASHES", R.crashes);
+    if(clean) row("NO CRASH BONUS", "+$"+clean);
   }
+  row("TIME", fmtTime(tm) + (newBest ? "  BEST" : ""));
   save.cash += total;
-  writeSave(); audioStop(); setHud(false);
-  html += "<br>TIME "+fmtTime(tm)+(newBest?"  BEST":"")+"<br><b style='font-size:22px'>EARNED $"+total+"</b><br>CASH $"+save.cash+(unlockMsg?"<br><span style='color:#d2601a'>"+unlockMsg+"</span>":"");
-  document.getElementById("resBody").innerHTML = html;
-  showScreen("results");
+  writeSave();
+  row("<b>EARNED</b>", "<b>$"+total+"</b>"); row("CASH", "$"+save.cash);
+  if(unlockMsg) rows.push("<div class='ln' style='color:#d2601a;font-weight:800'><span>"+unlockMsg+"</span><span></span></div>");
+  var body = document.getElementById("resBody"); body.innerHTML = rows.join("");
+  [].forEach.call(body.querySelectorAll(".ln"), function(el, k){ el.style.transitionDelay = (0.6 + k*0.12)+"s"; });
+  var pl = document.getElementById("resPlace"); pl.textContent = R.finPlace; pl.style.color = bikeColor();
+  document.getElementById("resSub").textContent = R.finSub;
+  setHud(false);
+}
+// after the line: roll off, ease to a stop, then drop the results card over the scene
+function updateFinish(dt){
+  var R = race, maxS = maxSpeedFor();
+  R.finT += dt;
+  moveTraffic(dt); moveRivals(dt);
+  if(R.crash){ updateCrash(dt); }
+  var decel = maxS*(R.speed > maxS*0.25 ? 0.32 : 0.2);
+  R.speed = Math.max(0, R.speed - decel*dt);
+  R.pos += R.speed*dt;
+  R.x += (0.45 - R.x)*Math.min(1, dt*0.8);
+  R.lean += (0 - R.lean)*Math.min(1, dt*3);
+  R.wh = Math.max(0, R.wh - 20*dt); R.st = 0; R.slap = 0;
+  if(gain && actx) gain.gain.setTargetAtTime(0.03*Math.min(1, R.speed/(maxS*0.3)), actx.currentTime, 0.2);
+  if(state === "finishing" && ((R.speed === 0 && R.finT > 1.4) || R.finT > 5)){
+    state = "done"; audioStop(); dropResults();
+  }
 }
 function fmtTime(t){ var m=Math.floor(t/60), s=(t%60); return m+":"+(s<10?"0":"")+s.toFixed(2); }
 
@@ -901,6 +940,13 @@ function render(){
   ctx.textAlign = "center"; ctx.font = "800 12px system-ui,sans-serif";
   if(R.draft && state==="race" && !R.crash){ ctx.fillStyle = "#2a62b0"; ctx.fillText("DRAFT", W/2, py - k*52); }
   if(R.slap > 0 && state==="race"){ ctx.fillStyle = "#c8362b"; ctx.fillText(input.throttle < 0.1 ? "SUPERMAN, HOLD IT" : "ROLL OFF, BARS STILL", W/2, horizon + 20); }
+  if(state==="finishing" || state==="done"){
+    var ft = Math.min(1, R.finT/0.5), fy = horizon*0.55 - (1-ft)*40;
+    ctx.globalAlpha = state==="done" ? Math.max(0, 1 - (R.finT - 1.4)) : ft;
+    ctx.fillStyle = col; ctx.font = "900 46px system-ui,sans-serif"; ctx.fillText("FINISH", W/2, fy);
+    ctx.font = "800 15px system-ui,sans-serif"; ctx.fillStyle = "#2e3338"; ctx.fillText(R.finPlace + " " + R.finSub, W/2, fy + 26);
+    ctx.globalAlpha = 1;
+  }
   if(state==="count"){
     ctx.fillStyle = col; ctx.font = "900 64px system-ui,sans-serif";
     ctx.fillText(Math.ceil(R.count), W/2, horizon*0.62);
@@ -1056,7 +1102,9 @@ window.addEventListener("keyup", function(e){
 });
 
 // ---------- screens ----------
-function showScreen(id){ ["garage","results","paused"].forEach(function(s){ document.getElementById(s).classList.toggle("show", s===id); }); }
+function showScreen(id){ ["garage","paused"].forEach(function(s){ document.getElementById(s).classList.toggle("show", s===id); }); if(id!=="results") hideResults(); }
+function hideResults(){ var r = document.getElementById("results"); r.classList.remove("in"); r.style.display = "none"; }
+function dropResults(){ var r = document.getElementById("results"); r.style.display = "block"; r.scrollTop = 0; requestAnimationFrame(function(){ requestAnimationFrame(function(){ r.classList.add("in"); }); }); }
 function renderGarage(){
   document.getElementById("gCash").textContent = "$"+save.cash;
   var parts = document.getElementById("parts"); parts.innerHTML = "";
@@ -1133,7 +1181,7 @@ document.getElementById("sens").oninput = function(e){ save.sens = +e.target.val
 document.getElementById("sndBtn").onclick = function(){ save.sound = !save.sound; writeSave(); renderGarage(); };
 document.getElementById("raceBtn").onclick = function(){ if(save.owned[save.bike]) startRace(); };
 document.getElementById("againBtn").onclick = startRace;
-document.getElementById("garageBtn").onclick = function(){ race = null; state = "garage"; showScreen("garage"); renderGarage(); };
+document.getElementById("garageBtn").onclick = function(){ race = null; state = "garage"; hideResults(); showScreen("garage"); renderGarage(); };
 document.getElementById("resetBtn").onclick = function(){
   var b = document.getElementById("resetBtn");
   if(b.dataset.arm){ try{ localStorage.removeItem(SAVE_KEY); }catch(e){} location.reload(); }
