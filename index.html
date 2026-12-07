@@ -88,7 +88,7 @@ input[type=range]{width:100%}
     <div class="seg" style="margin-top:6px"><button class="b" id="colPrevBtn">&lt;</button><button class="b" id="colName" style="flex:4">COLOR</button><button class="b" id="colNextBtn">&gt;</button></div>
     <button class="b big" id="buyBike" style="display:none">BUY</button>
   </div>
-  <div class="panel"><h2>GARAGE</h2><div id="parts"></div></div>
+  <div class="panel"><h2 id="garageTitle">GARAGE</h2><div id="parts"></div></div>
   <div class="panel"><h2>MODE</h2><div class="seg" id="modeSel"><button class="b" data-v="pack">PACK RACE</button><button class="b" data-v="traffic">TRAFFIC</button></div>
     <div class="muted" id="modeInfo" style="margin-top:8px"></div>
     <h2 style="margin-top:12px">CLASS</h2><div class="seg" id="classSel"></div><div class="muted" id="classInfo" style="margin-top:8px"></div>
@@ -126,11 +126,17 @@ input[type=range]{width:100%}
 
 // ---------- save ----------
 var SAVE_KEY = "fairing_save_v1";
-var save = {cash:0, parts:{engine:0,tires:0,brakes:0,handling:0}, unlocked:0, cls:0, trk:0, mode:"pack", input:"tilt", sens:1, sound:true, best:{}, bike:"meridian", owned:{meridian:true}, colors:{}};
+var save = {cash:0, upg:{}, unlocked:0, cls:0, trk:0, mode:"pack", input:"tilt", sens:1, sound:true, best:{}, bike:"meridian", owned:{meridian:true}, colors:{}};
 function loadSave(){ try{ var s = JSON.parse(localStorage.getItem(SAVE_KEY)); if(s){ for(var k in s) save[k]=s[k]; } }catch(e){} }
 function writeSave(){ try{ localStorage.setItem(SAVE_KEY, JSON.stringify(save)); }catch(e){} }
 loadSave();
 if(!save.mode) save.mode = "pack"; if(!save.owned) save.owned = {meridian:true}; if(!save.colors) save.colors = {}; if(!save.bike) save.bike = "meridian";
+if(!save.upg) save.upg = {};
+if(save.parts && !save.upg[save.bike]) save.upg[save.bike] = save.parts;
+delete save.parts;
+// upgrades belong to one bike; a new bike starts stock
+function upg(){ var u = save.upg[save.bike]; if(!u){ u = save.upg[save.bike] = {engine:0,tires:0,brakes:0,handling:0}; } return u; }
+function partPrice(lv){ return Math.round(PRICES[lv] * (1 + curBike().price/5000) / 10) * 10; }
 
 // ---------- data ----------
 var PARTS = [
@@ -142,7 +148,7 @@ var PARTS = [
 var PRICES = [250, 600, 1100, 1800, 2800];
 var CC = [600, 750, 900, 1000, 1100, 1200];
 var BRAKE_NAME = ["DRUM", "SINGLE DISC", "DUAL DISC", "DUAL DISC SPORT", "RADIAL ABS", "RADIAL RACE ABS"];
-function hasABS(){ return save.parts.brakes >= 4; }
+function hasABS(){ return upg().brakes >= 4; }
 var CLASSES = [
   {name:"ROOKIE", bikes:30, laps:2, pay:20, lo:0.30, hi:0.60, back:0.10, cars:14, debris:0.25},
   {name:"CLUB", bikes:50, laps:2, pay:35, lo:0.42, hi:0.74, back:0.22, cars:20, debris:0.35},
@@ -166,7 +172,7 @@ var BIKES = [
 var BIKE_COLORS = [["ORANGE","#d2601a"],["RED","#c8362b"],["BLUE","#2a62b0"],["GREEN","#3f8a3f"],["GOLD","#c9930e"],["PURPLE","#7a4fb0"],["TEAL","#2a8fb0"],["MAGENTA","#b0407a"],["GRAPHITE","#2e3338"],["SILVER","#8a8f96"]];
 function curBike(){ for(var i=0;i<BIKES.length;i++) if(BIKES[i].id===save.bike) return BIKES[i]; return BIKES[0]; }
 function bikeColor(){ var c = save.colors[save.bike]; return BIKE_COLORS[(c===undefined?0:c) % BIKE_COLORS.length][1]; }
-function bikeCC(){ var b = curBike(); return b.cc + save.parts.engine*b.step; }
+function bikeCC(){ var b = curBike(); return b.cc + upg().engine*b.step; }
 var RIVAL_COLORS = ["#2a62b0","#3f8a3f","#7a4fb0","#c9930e","#b0407a","#2a8fb0","#6b7a2a","#c8362b","#4a5bb0","#2a9a8a"];
 var CAR_COLORS = ["#2a62b0","#3f8a3f","#6b6f75","#7a4fb0","#c9930e","#2e3338","#b0407a"];
 
@@ -472,7 +478,7 @@ var race = null, skidSegs = [];
 var input = {steer:0, keyL:false, keyR:false, keyB:false, keyT:false, thumbId:null, thumbX0:0, thumbX:0, thumbY0:0, thumbY:0, tilt:0, tiltCenter:0, tiltOK:false, pitch:45, pitchCenter:45, throttle:0, bId:null, bFront:0.6, bAmt:0};
 
 function surfGrip(){ return TH.dirt ? curBike().dirt : 1; }
-function maxSpeedFor(){ var b = curBike(); var surf = TH.dirt ? (b.style==="dirt" ? 1.08 : 0.8) : 1; return segLen*60*(0.80 + save.parts.engine*0.065)*b.top*surf; }
+function maxSpeedFor(){ var b = curBike(); var surf = TH.dirt ? (b.style==="dirt" ? 1.08 : 0.8) : 1; return segLen*60*(0.80 + upg().engine*0.065)*b.top*surf; }
 function startRace(){
   var C = CLASSES[save.cls], traffic = save.mode === "traffic";
   if(!save.owned[save.bike]) save.bike = "meridian";
@@ -550,11 +556,11 @@ function update(dt){
   var playerSeg = findSeg(R.pos + playerZ);
   var speedPct = R.speed / maxS;
   var BK = curBike(), grip = surfGrip();
-  var handling = 2.0*(0.9 + save.parts.handling*0.09)*BK.handle;
+  var handling = 2.0*(0.9 + upg().handling*0.09)*BK.handle;
   var dx = dt * handling * Math.max(0.25, speedPct);
   var wheelieSteer = R.wh > 6 ? 0.35 : 1;
   R.x += steer * dx * wheelieSteer;
-  var cent = 0.30 * (1 - save.parts.tires*0.08) / grip * (0.85 + 0.15/BK.handle);
+  var cent = 0.30 * (1 - upg().tires*0.08) / grip * (0.85 + 0.15/BK.handle);
   R.x -= dx * speedPct * playerSeg.curve * cent;
   R.lean += ((steer*0.85 + playerSeg.curve*speedPct*0.02) - R.lean) * Math.min(1, dt*8);
 
@@ -568,7 +574,7 @@ function update(dt){
   var top = maxS * (R.draft ? 1.08 : 1);
 
   // wheelie: torque grows with displacement, fades with speed, jabs add a kick
-  var tq = BK.torque * (1 + save.parts.engine*0.15);
+  var tq = BK.torque * (1 + upg().engine*0.15);
   var torque = thr * tq * Math.max(0, 1 - speedPct*1.25);
   var jab = Math.max(0, thr - R.lastThr) / dt;
   R.lastThr = thr;
@@ -584,10 +590,10 @@ function update(dt){
   if(R.t > 0.4 && R.t < 3 && R.launch === 0 && speedPct > 0.35){ R.launch = 1; var lb = 30 + save.cls*15; R.earned += lb; popup("HOLESHOT +$"+lb); }
 
   // brakes
-  var Bmax = maxS * (0.85 + save.parts.brakes*0.32) / BK.brake;
+  var Bmax = maxS * (0.85 + upg().brakes*0.32) / BK.brake;
   var Ff = bAmt * bFront * Bmax, Fr = bAmt * (1-bFront) * Bmax;
   var ENDO = maxS * 0.78 * BK.endo, REAR = maxS * 0.30 * grip;
-  var FGRIP = maxS * (1.05 + save.parts.tires*0.06) * grip * (1 - Math.min(0.75, Math.abs(R.lean)*0.7));
+  var FGRIP = maxS * (1.05 + upg().tires*0.06) * grip * (1 - Math.min(0.75, Math.abs(R.lean)*0.7));
   var decel = 0, abs = hasABS();
   R.skid = false; R.absOn = false;
   var wasBoth = R.fLock && R.rLock;
@@ -931,7 +937,7 @@ function render(){
   if(TH.dirt && state==="race" && R.speed > 50 && !R.crash) py += Math.random()*1.2;
   py -= Math.min(1, R.st/18) * k*9;
   var lean = R.lean + (R.slap > 0 ? Math.sin(R.t*22)*R.slap*0.9 : 0);
-  var bo = {style:BK.style, tires:save.parts.tires, exh:save.parts.engine, wh:R.wh, size:BK.size};
+  var bo = {style:BK.style, tires:upg().tires, exh:upg().engine, wh:R.wh, size:BK.size};
   if(R.crash){
     bo.noRider = true; bo.wh = 0;
     drawBike(ctx, W/2, py, k, R.lean, col, bo);
@@ -1078,7 +1084,7 @@ function padRead(t){
 }
 function drawPadZone(){
   var old = bpad.querySelector(".zone"); if(old) old.remove();
-  var Bm = 0.85 + save.parts.brakes*0.32, fMax = Math.min(1, 0.78/Bm), fMin = Math.max(0, 1 - 0.30/Bm);
+  var Bm = 0.85 + upg().brakes*0.32, fMax = Math.min(1, 0.78/Bm), fMin = Math.max(0, 1 - 0.30/Bm);
   var z = document.createElement("div"); z.className = "zone";
   var lo = Math.min(fMin, fMax), hi = Math.max(fMin, fMax);
   z.style.top = ((1-hi)*100)+"%"; z.style.height = Math.max(3,(hi-lo)*100)+"%";
@@ -1107,16 +1113,17 @@ function hideResults(){ var r = document.getElementById("results"); r.classList.
 function dropResults(){ var r = document.getElementById("results"); r.style.display = "block"; r.scrollTop = 0; requestAnimationFrame(function(){ requestAnimationFrame(function(){ r.classList.add("in"); }); }); }
 function renderGarage(){
   document.getElementById("gCash").textContent = "$"+save.cash;
+  document.getElementById("garageTitle").textContent = "UPGRADES FOR " + curBike().name;
   var parts = document.getElementById("parts"); parts.innerHTML = "";
   PARTS.forEach(function(p){
-    var lv = save.parts[p.id], price = PRICES[lv];
+    var lv = upg()[p.id], price = partPrice(lv);
     var row = document.createElement("div"); row.className = "row";
     var pips = ""; for(var i=0;i<5;i++) pips += i<lv ? "■" : "□";
     var nm = p.id==="engine" ? "ENGINE "+(curBike().cc + lv*curBike().step)+"CC" : p.id==="brakes" ? "BRAKES "+BRAKE_NAME[lv] : p.name;
     row.innerHTML = "<div><div>"+nm+"</div><div class='muted'>"+p.note+"</div><div class='pips'>"+pips+"</div></div>";
     var b = document.createElement("button"); b.className = "b";
     if(lv >= 5){ b.textContent = "MAX"; b.disabled = true; }
-    else { b.textContent = "$"+price; b.disabled = save.cash < price; b.onclick = function(){ if(save.cash>=price){ save.cash-=price; save.parts[p.id]++; writeSave(); renderGarage(); } }; }
+    else { b.textContent = "$"+price; b.disabled = save.cash < price; b.onclick = function(){ if(save.cash>=price){ save.cash-=price; upg()[p.id]++; writeSave(); renderGarage(); } }; }
     row.appendChild(b); parts.appendChild(row);
   });
   [].forEach.call(document.querySelectorAll("#modeSel button"), function(b){ b.classList.toggle("sel", b.dataset.v===save.mode); });
@@ -1149,7 +1156,7 @@ function renderBikePanel(){
   var pc = document.getElementById("bikePrev"), pg = pc.getContext("2d");
   pg.setTransform(1,0,0,1,0,0); pg.fillStyle = "#fbfaf6"; pg.fillRect(0,0,pc.width,pc.height);
   pg.strokeStyle = "#d8d5cb"; pg.lineWidth = 1.5; pg.beginPath(); pg.moveTo(0,212); pg.lineTo(400,212); pg.stroke();
-  drawBike(pg, 200, 212, 4, 0.3, BIKE_COLORS[ci][1], {style:b.style, tires:save.parts.tires, exh:save.parts.engine, size:b.size});
+  drawBike(pg, 200, 212, 4, 0.3, BIKE_COLORS[ci][1], {style:b.style, tires:upg().tires, exh:upg().engine, size:b.size});
   document.getElementById("bikeName").textContent = b.name + (owned ? "" : "  $"+b.price);
   document.getElementById("bikeNote").textContent = b.note;
   var st = [["SPEED", (b.top-0.8)/0.45], ["PULL", (b.torque-0.6)/1.05], ["HANDLING", (b.handle-0.65)/0.7], ["DIRT", (b.dirt-0.5)/0.5], ["BRAKING", (1.25-b.brake)/0.45]];
